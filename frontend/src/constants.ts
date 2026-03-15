@@ -13,6 +13,7 @@ export const NAVIGATION_PATH = {
         },
     },
     ERROR_PAGES: {
+        PAGE_403: "/403",
         PAGE_404: "404",
         PAGE_500: "500",
     },
@@ -26,8 +27,26 @@ export const NAVIGATION_PATH = {
             RELATIVE: "criar",
             ABSOLUTE: "/clientes/criar"
         },
-        
-    }
+        EDIT: {
+            RELATIVE: "editar/:id",
+            ABSOLUTE: "/clientes/editar"
+        },
+    },
+    USERS: {
+        ROOT: "usuarios",
+        LISTING: {
+            RELATIVE: "listagem",
+            ABSOLUTE: "/usuarios/listagem"
+        },
+        CREATE: {
+            RELATIVE: "criar",
+            ABSOLUTE: "/usuarios/criar"
+        },
+        EDIT: {
+            RELATIVE: "editar/:id",
+            ABSOLUTE: "/usuarios/editar"
+        },
+    },
 }
 
 
