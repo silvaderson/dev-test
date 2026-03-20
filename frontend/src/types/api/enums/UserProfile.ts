@@ -1,5 +1,6 @@
 export enum UserProfile {
     Administrator = 1,
+    Operator = 2,
 }
 
 export function getBadgeColorByUserProfile(value: string) {
@@ -11,6 +12,7 @@ export function getBadgeColorByUserProfile(value: string) {
 
 export function userProfileOptions() {
     return [
-        { id: UserProfile.Administrator, name: "Administrador" },
+        { id: UserProfile.Administrator, name: "Administrator" },
+        { id: UserProfile.Operator, name: "Operator" },
     ]
 }

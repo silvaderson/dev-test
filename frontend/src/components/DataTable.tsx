@@ -74,10 +74,17 @@ export default function DataTable<T extends {}, TFilter extends BaseFilter>(prop
     const [exportLoading, setExportLoading] = useState<boolean>(false);
     const navigate = useNavigate();
 
+    /* TO-DO: Foi necessário comentar este código, sem o props.query a rota de client?document= não funcionava
     const queryAsync = useCallback(async (globalFilters: GlobalFilterType[], signal?: AbortSignal) => {
         let response = await props.query(globalFilters);
         return response;
     }, [globalFilters])
+    */
+
+    const queryAsync = useCallback(async (globalFilters: GlobalFilterType[], signal?: AbortSignal) => {
+        let response = await props.query(globalFilters);
+        return response;
+    }, [props.query, globalFilters])
 
     const queryKey = [props.queryName
         ? Array.isArray(props.queryName)

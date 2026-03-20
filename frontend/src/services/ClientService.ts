@@ -6,8 +6,9 @@ class ClientService extends BaseService {
     super("client");
   }
 
-  async getAll(): Promise<Client[]> {
-    return await this.get<Client[]>("");
+  async getAll(document?: string): Promise<Client[]> {
+    const filter = document ? `?document=${document}` : "";
+    return await this.get<Client[]>(filter);
   }
 
   async create(client: Client): Promise<string> {
@@ -20,6 +21,12 @@ class ClientService extends BaseService {
 
   async update(id: string, client: Client): Promise<void> {
     return await this.put<Client, void>(id, client);
+  }
+
+  async uploadCsv(file: File): Promise<void> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return await this.post<FormData, void>("import", formData);
   }
 }
 

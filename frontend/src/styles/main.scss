@@ -5,3 +5,29 @@
 body.landing-page {
     overflow-x: hidden;
 }
+
+.row-client {
+    justify-Content: end;
+    margin: 10px 0;
+}
+
+.btn-add {
+    max-Width: fit-content;
+    float: right;
+}
+
+.card-header-client {
+    display: flex;
+    justify-Content: space-between;
+    align-Items: center;
+    flex-Wrap: wrap
+}
+
+.document-number {
+    display: flex;
+    gap: 10px
+}
+
+.document-number-control{
+    width: 200px
+}

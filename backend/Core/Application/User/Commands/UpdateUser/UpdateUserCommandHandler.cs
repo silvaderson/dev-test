@@ -3,6 +3,7 @@ using Application.Common.Exceptions;
 using Application.Common.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -28,6 +29,9 @@ namespace Application.User.Commands.UpdateUser
 
             user.Username = request.Username;
             user.Profile = request.Profile;
+
+            if(!string.IsNullOrEmpty(request.Password))
+                user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
 
             await _context.SaveChangesAsync(cancellationToken);
 

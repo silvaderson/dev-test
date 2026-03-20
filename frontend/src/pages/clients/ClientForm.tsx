@@ -1,5 +1,5 @@
 import { Helmet } from "react-helmet-async";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { NAVIGATION_PATH } from "@/constants";
 import { Client } from "@/types/api/Client";
 import { TextFormFieldType } from "@/components/form/TextFormField/TextFormFieldType";
@@ -21,6 +21,7 @@ const INITIAL_VALUES: Client = {
   phoneNumber: "",
   email: "",
   documentNumber: "",
+  birthDate: "",
   address: {
     postalCode: "",
     addressLine: "",
@@ -37,25 +38,113 @@ const schemaValidation = yup.object().shape({
   lastName: yup.string().required("Sobrenome é obrigatório"),
   phoneNumber: yup.string().required("Telefone é obrigatório"),
   email: yup.string().email("Email inválido").required("Email é obrigatório"),
-  documentNumber: yup.string().required("Documento é obrigatório"),
+  documentNumber: yup
+    .string().required("Documento é obrigatório")
+    .min(14, "O documento deve ter no mínimo 14 caracteres")
+    .max(16, "O documento deve ter no máximo 16 caracteres"),
+  birthDate: yup
+  .string()
+  .required("Data de nascimento é obrigatória")
+  .matches(
+    /^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/,
+    "Formato inválido (DD/MM/AAAA)"
+  ),
   address: yup.object().shape({
-    postalCode: yup.string().required("CEP é obrigatório"),
+    postalCode: yup
+      .string() .required("CEP é obrigatório")
+      .matches(/^\d{8}$/, "O CEP deve ter exatamente 8 números"),
     addressLine: yup.string().required("Endereço é obrigatório"),
     number: yup.string().required("Número é obrigatório"),
     neighborhood: yup.string().required("Bairro é obrigatório"),
     city: yup.string().required("Cidade é obrigatória"),
-    state: yup.string().required("Estado é obrigatório"),
+    state: yup
+      .string().required("Estado é obrigatório")
+      .length(2, "UF deve ter 2 letras"),
   }),
 });
 
+const handleCEPChange = (
+  event: React.ChangeEvent<HTMLInputElement>,
+  formikHandleChange: (e: React.ChangeEvent<any>) => void
+) => {
+  const { value } = event.target;
+  const onlyNumbers = value.replace(/\D/g, '').slice(0, 8);
+  event.target.value = onlyNumbers;
+  formikHandleChange(event);
+};
+
+const handleStateChange = (
+  event: React.ChangeEvent<HTMLInputElement>,
+  formikHandleChange: (e: React.ChangeEvent<any>) => void
+) => {
+  const { value } = event.target;
+  const cleanValue = value
+    .replace(/[^a-zA-Z]/g, '') 
+    .slice(0, 2)
+    .toUpperCase();
+  event.target.value = cleanValue;
+  formikHandleChange(event);
+};
+
+const handleDocumentChange = (
+  event: React.ChangeEvent<HTMLInputElement>,
+  formikHandleChange: (e: React.ChangeEvent<any>) => void
+) => {
+  const { value } = event.target;
+  const processedValue = value
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 14);
+  event.target.value = processedValue;
+  formikHandleChange(event);
+};
+
+const handleDateMaskChange = (
+  event: React.ChangeEvent<HTMLInputElement>,
+  formikHandleChange: (e: React.ChangeEvent<any>) => void
+) => {
+  let { value } = event.target;
+  value = value.replace(/\D/g, "");
+  if (value.length <= 8) {
+    value = value
+      .replace(/(\d{2})(\d)/, "$1/$2")
+      .replace(/(\d{2})(\d)/, "$1/$2")
+      .slice(0, 10);
+  }
+
+  event.target.value = value;
+  formikHandleChange(event);
+};
+
+const formatDateToInput = (dateStr: string | undefined): string => {
+  if (!dateStr) return "";
+  const [year, month, day] = dateStr.split('T')[0].split("-");
+  return `${day}/${month}/${year}`;
+};
+
+const formatDateToApi = (dateStr: string): string => {
+  if (!dateStr || dateStr.length < 10) return "";
+  const [day, month, year] = dateStr.split("/");
+  return `${year}-${month}-${day}`;
+};
+
 const ClientForm = () => {
   const navigate = useNavigate();
-  
-
+  const { id } = useParams<{ id: string }>();
+  const isEdit = !!id;
   const { data } = useSuspenseQuery<Client>({
-    queryKey: [ReactQueryKeys.CLIENT],
+    queryKey: [ReactQueryKeys.CLIENT, id],
+    staleTime: 0,
+    gcTime: 0,
     meta: {
       fetchFn: async () => {
+        if (isEdit) {
+           const client = await ClientService.getById(id);
+           return {
+            ...client,
+            birthDate: formatDateToInput(client.birthDate),
+           };
+        }
         return INITIAL_VALUES;
       },
     },
@@ -66,21 +155,28 @@ const ClientForm = () => {
       const clientToSave: Client = {
         ...values,
         phoneNumber: values.phoneNumber.replace(/\D/g, ''),
+        birthDate: formatDateToApi(values.birthDate),
         address: {
           ...values.address,
           postalCode: values.address.postalCode.replace(/\D/g, ''),
         },
       };
 
-      await ClientService.create(clientToSave);
-      toastr({ title: "Cliente criado com sucesso", icon: "success" });
+      if (isEdit) {
+          await ClientService.update(id, clientToSave);
+          toastr({ title: "Cliente atualizado com sucesso", icon: "success" });
+      } else {
+          await ClientService.create(clientToSave);
+          toastr({ title: "Cliente criado com sucesso", icon: "success" });
+      }
+
       navigate(NAVIGATION_PATH.CLIENTS.LISTING.ABSOLUTE);
     } catch (err: any) {
       toastr({ title: "Erro", text: err.message, icon: "error" });
     }
   }
 
-  const title = "Novo Cliente";
+  const title = isEdit ? "Editar Cliente" : "Novo Cliente";
 
   return (
     <React.Fragment>
@@ -163,33 +259,46 @@ const ClientForm = () => {
                       />
                     </Col>
                     <Col md={4}>
-                      <TextFormField
-                        componentType={TextFormFieldType.INPUT}
-                        name="documentNumber"
-                        label="Documento"
-                        required
-                        placeholder="Documento"
-                        handleBlur={handleBlur}
-                        handleChange={handleChange}
-                        value={values.documentNumber}
-                        formikError={errors.documentNumber}
-                      />
+                     <TextFormField
+                            componentType={TextFormFieldType.INPUT}
+                            name="documentNumber"
+                            label="Documento"
+                            required
+                            placeholder="Documento"
+                            handleBlur={handleBlur}
+                            handleChange={(e) => handleDocumentChange(e, handleChange)}
+                            value={values.documentNumber}
+                            formikError={errors.documentNumber}
+                          />
+                    </Col>
+                    <Col md={4}>
+                   <TextFormField
+                          componentType={TextFormFieldType.INPUT}
+                          name="birthDate"
+                          label="Data de nascimento"
+                          required
+                          placeholder="DD/MM/AAAA"
+                          handleBlur={handleBlur}
+                          handleChange={(e) => handleDateMaskChange(e, handleChange)}
+                          value={values.birthDate}
+                          formikError={errors.birthDate}
+                        />
                     </Col>
                   </Row>
                   <br />
                   <Row>
                     <Col md={4}>
-                      <TextFormField
-                        componentType={TextFormFieldType.INPUT}
-                        name="address.postalCode"
-                        label="CEP"
-                        required
-                        placeholder="CEP"
-                        handleBlur={handleBlur}
-                        handleChange={handleChange}
-                        value={values.address.postalCode}
-                        formikError={errors.address?.postalCode}
-                      />
+                    <TextFormField
+                          componentType={TextFormFieldType.INPUT}
+                          name="address.postalCode"
+                          label="CEP"
+                          required
+                          placeholder="Ex: 01234567"
+                          handleBlur={handleBlur}
+                          handleChange={(e) => handleCEPChange(e, handleChange)}
+                          value={values.address.postalCode}
+                          formikError={errors.address?.postalCode}
+                        />
                     </Col>
                     <Col md={4}>
                       <TextFormField
@@ -261,16 +370,16 @@ const ClientForm = () => {
                   <Row>
                     <Col md={4}>
                       <TextFormField
-                        componentType={TextFormFieldType.INPUT}
-                        name="address.state"
-                        label="Estado"
-                        required
-                        placeholder="Estado"
-                        handleBlur={handleBlur}
-                        handleChange={handleChange}
-                        value={values.address.state}
-                        formikError={errors.address?.state}
-                      />
+                            componentType={TextFormFieldType.INPUT}
+                            name="address.state"
+                            label="Estado"
+                            required
+                            placeholder="Ex: SP"
+                            handleBlur={handleBlur}
+                            handleChange={(e) => handleStateChange(e, handleChange)}
+                            value={values.address.state}
+                            formikError={errors.address?.state}
+                          />
                     </Col>
                   </Row>
                   <br />

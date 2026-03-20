@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using System;
 
 namespace Application.Client.Commands.CreateClient
 {
@@ -25,6 +26,10 @@ namespace Application.Client.Commands.CreateClient
             RuleFor(x => x.DocumentNumber)
                .NotEmpty()
                .WithMessage((obj, propertyValue) => $"DocumentNumber obrigatório");
+
+            RuleFor(x => x.BirthDate)
+                .NotEmpty().WithMessage("BirthDate é obrigatório")
+                .LessThan(DateTime.Now).WithMessage("A data de nascimento não pode ser no futuro");
 
             RuleFor(x => x.Address)
                 .NotNull()
@@ -59,7 +64,9 @@ namespace Application.Client.Commands.CreateClient
                     child
                         .RuleFor(x => x.State)
                         .NotEmpty()
-                        .WithMessage((obj, propertyValue) => $"Address.State obrigatório");
+                        .WithMessage((obj, propertyValue) => $"Address.State obrigatório")
+                        .Matches("^[A-Z]{2}$")
+                        .WithMessage("Address.State deve conter exatamente 2 letras maiúsculas de A a Z");
                 });
         }
     }
