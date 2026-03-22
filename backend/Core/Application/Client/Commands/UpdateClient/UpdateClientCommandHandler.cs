@@ -26,7 +26,7 @@ namespace Application.Client.Commands.UpdateClient
 
             if (clientEntity == null) 
             {
-                throw new NotFoundException(nameof(ClientModel), request.Id);
+                throw new NotFoundException(nameof(Domain.Client), request.Id);
             }
 
             var updateAddress = new Address(request.Address.PostalCode, request.Address.AddressLine, request.Address.Number,

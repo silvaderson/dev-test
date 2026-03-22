@@ -3,6 +3,7 @@
 export const NAVIGATION_PATH = {
     DASHBOARD: {
         ROOT: "/",
+        ABSOLUTE: "/"
     },
     
     AUTH: {
@@ -29,8 +30,23 @@ export const NAVIGATION_PATH = {
         EDIT: {
             RELATIVE: ":id",
             ABSOLUTE: "/clientes/:id"
-        }
+        },
         
+    },
+    USERS: {
+        ROOT: "usuarios",
+        LISTING: {
+            RELATIVE: "listagem",
+            ABSOLUTE: "/usuarios/listagem"
+        },
+        CREATE: {
+            RELATIVE: "criar",
+            ABSOLUTE: "/usuarios/criar"
+        },
+        EDIT: {
+            RELATIVE: ":id",
+            ABSOLUTE: "/usuarios/:id"
+        },
     }
 }
 

@@ -200,7 +200,7 @@ const ClientForm = () => {
                     <Col md={4}>
                       <TextFormField
                         componentType={TextFormFieldType.INPUT}
-                        type="date"
+                        type="text"
                         name="birthDate"
                         label="Data de Nascimento"
                         required

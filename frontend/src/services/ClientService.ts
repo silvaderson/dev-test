@@ -25,6 +25,13 @@ class ClientService extends BaseService {
   async update(id: string, client: Client): Promise<void> {
     return await this.put<Client, void>(id, client);
   }
+
+  async uploadCSV(file: File): Promise<void> {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    return await this.post<FormData, void>("upload", formData);
+  }
 }
 
 export default new ClientService();
