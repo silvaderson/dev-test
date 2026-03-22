@@ -10,6 +10,10 @@ class ClientService extends BaseService {
     return await this.get<Client[]>("");
   }
 
+  async getByDocument(document: string): Promise<Client[]> {
+    return await this.get<Client[]>(`document?documentNumber=${document}`);
+  }
+
   async create(client: Client): Promise<string> {
     return await this.post<Client, string>("", client);
   }

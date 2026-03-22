@@ -41,6 +41,14 @@ export const routes = createBrowserRouter([
         ]
     },
     {
+        path: NAVIGATION_PATH.CLIENTS.EDIT.RELATIVE,
+        element: <AuthGuard belongsTo={[UserProfile.Administrator]}><DashboardLayout /></AuthGuard>,
+        errorElement: <Page500 />,
+        children: [
+            { path: NAVIGATION_PATH.CLIENTS.EDIT.RELATIVE, Component: lazy(() => import("@/pages/clients/ClientForm")) }
+        ]
+    },
+    {
         path: NAVIGATION_PATH.AUTH.ROOT,
         element: <AuthLayout />,
         errorElement: <Page500 />,

@@ -8,6 +8,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { mountRoute } from "@/utils/mountRoute";
 import Loader from "@/components/Loader";
 import ClientService from "@/services/ClientService";
+import { TextFormFieldType } from "@/components/form/TextFormField/TextFormFieldType";
 
 const ClientListing = () => {
     const navigate = useNavigate();
@@ -39,14 +40,40 @@ const ClientListing = () => {
                         { Header: "Sobrenome", accessor: "lastName" },
                         { Header: "Email", accessor: "email" },
                         { Header: "Telefone", accessor: "phoneNumber" },
+                        { Header: "Data de Nascimento", accessor: "birthDate" },
                         { Header: "Documento", accessor: "documentNumber" },
+                        {Header: "Ações", accessor: "id", Cell: ({ row}: any ) => (
+                            <Link to={mountRoute(NAVIGATION_PATH.CLIENTS.EDIT.ABSOLUTE, { id: row.original.id })}>
+                                <Button variant="outline-primary" size="sm">
+                                    Editar
+                                </Button>
+                            </Link>
+                        )}
                     ]}
-                    query={async (filters) => {
-                        return await ClientService.getAll();
+                    query={async (filters: any[]) => {
+
+                        const documentValue = filters?.[0]?.value;
+
+                        if (documentValue) {
+                            const result = await ClientService.getByDocument(documentValue);
+                            if (!result) {
+                                return [];
+                            }
+                            return Array.isArray(result) ? result : [result];
+                        } else {
+                            return await ClientService.getAll();
+                        }
                     }}
                     fetchButton
                     cleanButton
-                    filters={[]}
+                    filters={[
+                        {
+                            componentType: TextFormFieldType.INPUT,
+                            name: "document",
+                            label: "Buscar por Documento",
+                            placeholder: "Digite o número do documento",
+                        }
+                    ]}
                     queryName={["client", "listing", date]}
                 />
             </Suspense>
