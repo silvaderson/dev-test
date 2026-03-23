@@ -20,6 +20,7 @@ namespace WebApi.Controllers
         }
 
         [HttpPost]
+        [AllowAnonymous]
         public async Task<IActionResult> Create([FromBody] Application.User.Commands.CreateUser.CreateUserCommandRequest request)
         {
             var userId = await _mediator.Send(request);
