@@ -1,15 +1,18 @@
 import { Helmet } from "react-helmet-async";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { NAVIGATION_PATH } from "@/constants";
 import { Client } from "@/types/api/Client";
 import { TextFormFieldType } from "@/components/form/TextFormField/TextFormFieldType";
 import { TextFormField } from "@/components/form/TextFormField/TextFormField";
 import Loader from "@/components/Loader";
 import { toastr } from "@/utils/toastr";
+import { errorHandling } from "@/utils/errorHandling";
 import ClientService from "@/services/ClientService";
+import ViacepService from "@/services/ViacepService";
 import { handlePhoneNumberChange } from "@/helpers/handlePhoneNumberChange";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ReactQueryKeys } from "@/constants/ReactQueryKeys";
+import { format } from "@/helpers/format";
 import yup from "@/utils/yup";
 import React, { Suspense } from "react";
 import { Button, Card, Col, Form, Row } from "react-bootstrap";
@@ -21,6 +24,7 @@ const INITIAL_VALUES: Client = {
   phoneNumber: "",
   email: "",
   documentNumber: "",
+  birthDate: "",
   address: {
     postalCode: "",
     addressLine: "",
@@ -37,7 +41,10 @@ const schemaValidation = yup.object().shape({
   lastName: yup.string().required("Sobrenome é obrigatório"),
   phoneNumber: yup.string().required("Telefone é obrigatório"),
   email: yup.string().email("Email inválido").required("Email é obrigatório"),
-  documentNumber: yup.string().required("Documento é obrigatório"),
+  documentNumber: yup.string()
+    .required("Documento é obrigatório")
+    .test('max-digits', 'O documento deve ter no máximo 14 dígitos', val => (val || '').replace(/\D/g, '').length <= 14),
+  birthDate: yup.string().required("Data de nascimento é obrigatória"),
   address: yup.object().shape({
     postalCode: yup.string().required("CEP é obrigatório"),
     addressLine: yup.string().required("Endereço é obrigatório"),
@@ -49,38 +56,73 @@ const schemaValidation = yup.object().shape({
 });
 
 const ClientForm = () => {
-  const navigate = useNavigate();
-  
+  const navigate = useNavigate(); const { id } = useParams<{ id: string }>();
 
   const { data } = useSuspenseQuery<Client>({
-    queryKey: [ReactQueryKeys.CLIENT],
+    queryKey: [ReactQueryKeys.CLIENT, id],
     meta: {
       fetchFn: async () => {
+        if (id) {
+          const client = await ClientService.getById(id);
+
+          if (client.address?.postalCode) {
+            client.address.postalCode = client.address.postalCode.replace(/(\d{5})(\d{3})/, '$1-$2');
+          }
+
+          if (client.birthDate) {
+            client.birthDate = client.birthDate.split("T")[0].split("-").reverse().join("/");
+          }
+          if (client.documentNumber) {
+            client.documentNumber = format.toDocument(client.documentNumber);
+          }
+          if (client.phoneNumber) {
+            client.phoneNumber = format.toPhone(client.phoneNumber);
+          }
+
+          return client;
+        }
         return INITIAL_VALUES;
       },
     },
   });
+
+  const handleCepBlur = async (cep: string, setFieldValue: any) => {
+    const data = await ViacepService.getAddressByCep(cep);
+    if (data && !data.erro) {
+      setFieldValue("address.addressLine", data.logradouro);
+      setFieldValue("address.neighborhood", data.bairro);
+      setFieldValue("address.city", data.localidade);
+      setFieldValue("address.state", data.uf);
+    }
+  };
 
   async function onSubmit(values: Client) {
     try {
       const clientToSave: Client = {
         ...values,
         phoneNumber: values.phoneNumber.replace(/\D/g, ''),
+        birthDate: values.birthDate.includes("/") ? values.birthDate.split("/").reverse().join("-") : values.birthDate,
         address: {
           ...values.address,
           postalCode: values.address.postalCode.replace(/\D/g, ''),
         },
       };
 
-      await ClientService.create(clientToSave);
-      toastr({ title: "Cliente criado com sucesso", icon: "success" });
+      if (id) {
+        await ClientService.update(id, clientToSave);
+        toastr({ title: "Cliente atualizado com sucesso", icon: "success" });
+      } else {
+        await ClientService.create(clientToSave);
+        toastr({ title: "Cliente criado com sucesso", icon: "success" });
+      }
+
       navigate(NAVIGATION_PATH.CLIENTS.LISTING.ABSOLUTE);
     } catch (err: any) {
-      toastr({ title: "Erro", text: err.message, icon: "error" });
+      errorHandling(err);
     }
   }
 
-  const title = "Novo Cliente";
+  const title = id ? "Editar Cliente" : "Novo Cliente";
 
   return (
     <React.Fragment>
@@ -105,6 +147,7 @@ const ClientForm = () => {
                 values,
                 isSubmitting,
                 isValid,
+                setFieldValue
               }) => (
                 <Form noValidate onSubmit={handleSubmit}>
                   <Row>
@@ -170,9 +213,26 @@ const ClientForm = () => {
                         required
                         placeholder="Documento"
                         handleBlur={handleBlur}
-                        handleChange={handleChange}
+                        handleChange={(e) => {
+                          let val = e.target.value.replace(/\D/g, '').slice(0, 14);
+                          e.target.value = format.toDocument(val);
+                          handleChange(e);
+                        }}
                         value={values.documentNumber}
                         formikError={errors.documentNumber}
+                      />
+                    </Col>
+                    <Col md={4}>
+                      <TextFormField
+                        componentType={TextFormFieldType.DATE_PICKER}
+                        name="birthDate"
+                        label="Data de Nascimento"
+                        required
+                        placeholderText="DD/MM/YYYY"
+                        handleBlur={handleBlur}
+                        handleChange={handleChange}
+                        value={values.birthDate}
+                        formikError={errors.birthDate}
                       />
                     </Col>
                   </Row>
@@ -185,8 +245,15 @@ const ClientForm = () => {
                         label="CEP"
                         required
                         placeholder="CEP"
+                        mask="##.###-###"
                         handleBlur={handleBlur}
-                        handleChange={handleChange}
+                        handleChange={(e) => {
+                          handleChange(e);
+                          const cleanCep = e.target.value.replace(/\D/g, '');
+                          if (cleanCep.length === 8) {
+                            handleCepBlur(cleanCep, setFieldValue);
+                          }
+                        }}
                         value={values.address.postalCode}
                         formikError={errors.address?.postalCode}
                       />

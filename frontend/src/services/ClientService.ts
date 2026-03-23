@@ -6,8 +6,19 @@ class ClientService extends BaseService {
     super("client");
   }
 
-  async getAll(): Promise<Client[]> {
-    return await this.get<Client[]>("");
+  async getAll(document?: string): Promise<any> {
+    const query = document ? `?document=${document}` : "";
+    return await this.get(query);
+  }
+
+  async uploadCsv(file: File): Promise<any> {
+    const formData = new FormData();
+    formData.append("file", file);
+    return await this._axios.post(`/${this._controller}/upload`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    });
   }
 
   async create(client: Client): Promise<string> {
